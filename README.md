@@ -1,0 +1,67 @@
+# Fieldnote
+
+A private voice notebook. Record a thought, put the phone away, and return to a searchable library. The native Kotlin app lives in `apps/android`. The desktop MCP bridge lives in `tools/mcp`. Both use the Android app’s local database.
+
+## Try it
+
+1. Open **Fieldnote**, tap **Record a thought**, and allow microphone access. Notification permission lets Android show a stop control while the screen is locked.
+2. Try “On Friday I need to book a hotel in Madrid for the conference.” Tap **Stop & save**. Open the thought to hear the audio, read the transcript, and see its tags and date mentions.
+3. Open **Recall** and ask “Where is the conference?” Tap a quoted answer or passage to open its source.
+4. For quick capture, long-press the launcher icon and select **Record a thought**, or add the **Fieldnote** widget from the launcher’s widget picker.
+
+Recording continues while the screen is off. Processing starts when capture ends. If Android interrupts processing, reopening the app resumes pending notes. Raw audio stays playable if transcription fails.
+
+## What runs on the phone
+
+| Function | Implementation |
+| --- | --- |
+| Audio | Mono 16 kHz PCM WAV in app-private storage |
+| English transcription | Quantized Whisper base.en, decoded by whisper.cpp on the CPU |
+| Organization | An opening-line title, MiniLM similarity to nine topic descriptions, and English date mentions preserved as spoken |
+| Retrieval | Local 384-dimensional MiniLM passage embeddings, cosine similarity and an exact-phrase boost |
+| Answers | MobileBERT reads the top passages and selects a quoted answer when it scores above the model’s unanswered option |
+| Storage | SQLite for notes, tags and vectors, with a private audio file per recording |
+
+All weights ship in the APK. The Android manifest requests no internet permission. The prototype targets short English voice notes. “Tomorrow” is kept alongside the recording timestamp. Recall can retrieve several recordings and extract a specific answer from one of them. Multi-note synthesis and calendar scheduling are future work.
+
+Model sources include [Whisper base.en](https://huggingface.co/ggerganov/whisper.cpp), [MiniLM](https://huggingface.co/Xenova/all-MiniLM-L6-v2), and [MobileBERT SQuAD v2](https://huggingface.co/onnx-community/mobilebert-uncased-squad-v2-ONNX). The fetch script pins model revisions and SHA-256 digests.
+
+## Build and install
+
+Use JDK 17, Android SDK 36, NDK 27.1.12297006 and CMake 3.22.1. Set `ANDROID_HOME` to the SDK directory or set `sdk.dir` in `apps/android/local.properties`.
+
+```sh
+git submodule update --init
+./tools/fetch-models.sh
+cd apps/android
+./gradlew installDebug
+```
+
+The default package supports ARM64 devices on Android 11 or newer. For an x86-64 emulator use `./gradlew -PtargetAbi=x86_64 installDebug`. Use `ANDROID_SERIAL` to select a device when several are connected.
+
+## Device check
+
+The instrumentation runner decodes an 11-second public speech clip, indexes temporary notes, checks their tags and dates, retrieves a paraphrase, and verifies a source-grounded answer. It uses a separate database and removes its fixtures on completion.
+
+```sh
+cd apps/android
+./gradlew installDebug installDebugAndroidTest
+"$ANDROID_HOME/platform-tools/adb" shell am instrument -w dev.fieldnote.test/dev.fieldnote.DeviceCheck
+```
+
+## Connect an MCP client
+
+Connect the phone to an ADB-authorized computer. In Fieldnote, open the top-right menu and enable **Agent access**. Configure a local stdio MCP server in the client with the following settings, adjusting the script path for your checkout.
+
+```json
+{
+  "mcpServers": {
+    "fieldnote": {
+      "command": "uv",
+      "args": ["run", "--script", "/home/rasul/code/personal/fieldnote/tools/mcp/fieldnote.py"]
+    }
+  }
+}
+```
+
+The bridge offers one read-only tool, `search_thoughts(query)`. It returns matching transcript excerpts, note IDs, timestamps, tags and date mentions. Search runs on the phone and the requesting agent receives those excerpts. Turn off **Agent access** to revoke access. The bridge finds ADB through `PATH`, `ANDROID_HOME`, `ANDROID_SDK_ROOT` or the default Linux SDK path. Set `ADB` to override the executable.

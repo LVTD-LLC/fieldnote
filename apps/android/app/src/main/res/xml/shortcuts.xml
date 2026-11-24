@@ -1,0 +1,5 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="capture" android:shortcutShortLabel="@string/quick_record" android:icon="@drawable/mark">
+        <intent android:action="dev.fieldnote.RECORD" android:targetPackage="dev.fieldnote" android:targetClass="dev.fieldnote.QuickCaptureActivity"/>
+    </shortcut>
+</shortcuts>
