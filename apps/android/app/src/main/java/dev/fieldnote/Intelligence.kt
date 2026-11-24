@@ -5,19 +5,32 @@ import java.io.File
 
 object Speech {
     init { System.loadLibrary("fieldnote") }
-    external fun decode(model: String, recording: String): ByteArray?
+    external fun decode(model: String, recording: String, language: String): ByteArray?
+
+    // Language tokens in the multilingual Whisper base vocabulary.
+    val languages = """en zh de es ru ko fr ja pt tr pl ca nl ar sv it id hi fi vi he uk el ms cs ro da hu ta no th ur hr bg lt la mi ml cy sk te fa lv bn sr az sl kn et mk br eu is hy ne mn bs kk sq sw gl mr pa si km sn yo so af oc ka be tg sd gu am yi lo uz fo ht ps tk nn mt sa lb my bo tl mg as tt haw ln ha ba jw su""".split(" ")
+
+    fun language(context: Context): String =
+        context.getSharedPreferences("recordings", Context.MODE_PRIVATE).getString("spokenLanguage", "auto")
+            ?.takeIf { it in languages } ?: "auto"
+
+    fun setLanguage(context: Context, code: String) {
+        require(code == "auto" || code in languages)
+        context.getSharedPreferences("recordings", Context.MODE_PRIVATE).edit().putString("spokenLanguage", code).apply()
+    }
 }
 
 // Use versioned file names so an app upgrade can introduce new weights safely.
 @Synchronized
 fun modelFile(context: Context, asset: String): File {
     val dir = File(context.noBackupFilesDir, "models-v1").apply { mkdirs() }
-    val file = File(dir, asset)
+    val file = File(dir, if (asset == "speech.bin") "whisper-base-multi-q5_1.bin" else asset)
     if (!file.exists()) {
-        val tmp = File(dir, "$asset.part")
+        val tmp = File(dir, "${file.name}.part")
         context.assets.open("models/$asset").use { input -> tmp.outputStream().use { input.copyTo(it) } }
         check(tmp.renameTo(file)) { "Could not prepare the model." }
     }
+    if (asset == "speech.bin") File(dir, "speech.bin").delete() // Retire the previous English-only weights.
     return file
 }
 
@@ -47,7 +60,7 @@ class Intelligence(val encoder: Encoder) {
     }
     private val datePattern = Regex("""\b(?:day after tomorrow|today|tomorrow|yesterday|(?:next |this |last )?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|week|month|weekend)|(?:Jan(?:uary)?|Feb(?:ruary)?|March|April|May|June|July|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?|\d{4}-\d{2}-\d{2})\b""", RegexOption.IGNORE_CASE)
     fun transcribe(context: Context, library: Library, id: Long, file: File) {
-        val bytes = Speech.decode(modelFile(context, "speech.bin").path, file.path)
+        val bytes = Speech.decode(modelFile(context, "speech.bin").path, file.path, Speech.language(context))
             ?: error("Speech decoder failed")
         val text = bytes.toString(Charsets.UTF_8).trim()
         if (text.isBlank()) {

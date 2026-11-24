@@ -400,6 +400,20 @@ open class MainActivity : Activity() {
             showRecordingPlan(RecordingPlan.load(book.planPrefs), ::applyPlan)
             true
         }
+        menu.menu.add("Spoken language").setOnMenuItemClickListener {
+            val choices = Speech.languages.map { code ->
+                val localeCode = if (code == "jw") "jv" else code
+                code to java.util.Locale.forLanguageTag(localeCode).displayLanguage
+            }.sortedBy { it.second }
+            val options = listOf("auto" to "Detect automatically") + choices
+            val selected = Speech.language(this)
+            AlertDialog.Builder(this).setTitle("Spoken language")
+                .setSingleChoiceItems(options.map { it.second }.toTypedArray(), options.indexOfFirst { it.first == selected }) { dialog, index ->
+                    Speech.setLanguage(this, options[index].first)
+                    dialog.dismiss()
+                }.setNegativeButton("Close", null).show()
+            true
+        }
         menu.menu.add("Audio retention").setOnMenuItemClickListener {
             val options = arrayOf("Delete audio after transcription", "Keep audio for playback")
             val explanation = label("Applies to manual recordings. Audio is kept for retry if transcription fails or detects no speech.",15,mute)

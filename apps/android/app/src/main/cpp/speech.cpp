@@ -7,7 +7,7 @@
 #include <string>
 #include <cstdint>
 
-static std::string path(JNIEnv *env, jstring input) {
+static std::string utf8(JNIEnv *env, jstring input) {
     const char *chars = env->GetStringUTFChars(input, nullptr);
     std::string value(chars);
     env->ReleaseStringUTFChars(input, chars);
@@ -16,18 +16,20 @@ static std::string path(JNIEnv *env, jstring input) {
 
 // Input is the mono, 16 kHz, 16-bit PCM WAV produced by Capture.
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_dev_fieldnote_Speech_decode(JNIEnv *env, jobject, jstring model, jstring recording) {
+Java_dev_fieldnote_Speech_decode(JNIEnv *env, jobject, jstring model, jstring recording, jstring language) {
     auto config = whisper_context_default_params();
     config.use_gpu = false;
-    std::ifstream wav(path(env, recording), std::ios::binary);
+    std::ifstream wav(utf8(env, recording), std::ios::binary);
     wav.seekg(44);
     if (!wav) return nullptr;
     using Context = std::unique_ptr<whisper_context, decltype(&whisper_free)>;
-    Context ctx(whisper_init_from_file_with_params(path(env, model).c_str(), config), whisper_free);
-    if (!ctx) return nullptr;
+    Context ctx(whisper_init_from_file_with_params(utf8(env, model).c_str(), config), whisper_free);
+    if (!ctx || !whisper_is_multilingual(ctx.get())) return nullptr;
+    const std::string spoken_language = utf8(env, language);
     auto params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
     params.n_threads = 4;
-    params.language = "en";
+    params.language = spoken_language.c_str();
+    params.translate = false;
     params.no_context = true;
     params.suppress_nst = true;
     params.print_progress = params.print_realtime = params.print_timestamps = false;

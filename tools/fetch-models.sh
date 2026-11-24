@@ -11,7 +11,7 @@ fetch() {
 }
 whisper=https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1
 minilm=https://huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/751bff37182d3f1213fa05d7196b954e230abad9
-fetch speech.bin "$whisper/ggml-base.en-q5_1.bin" 4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f
+fetch speech.bin "$whisper/ggml-base-q5_1.bin" 422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898
 fetch encoder.onnx "$minilm/onnx/model_quantized.onnx" afdb6f1a0e45b715d0bb9b11772f032c399babd23bfc31fed1c170afc848bdb1
 fetch vocab.txt "$minilm/vocab.txt" 07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3
 reader=https://huggingface.co/onnx-community/mobilebert-uncased-squad-v2-ONNX/resolve/a8d7291835b8b6481505577f2aa98db0d3a4f601

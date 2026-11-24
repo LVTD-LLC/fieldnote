@@ -26,15 +26,15 @@ After a reboot, force-stop or revoked permission, open Fieldnote and reapply the
 | Function | Implementation |
 | --- | --- |
 | Audio | Mono 16 kHz PCM WAV in app-private storage |
-| English transcription | Quantized Whisper base.en, decoded by whisper.cpp on the CPU |
+| Multilingual transcription | Quantized Whisper base, decoded by whisper.cpp on the CPU |
 | Organization | An opening-line title, MiniLM topic classification and transcript-derived keywords or phrases, plus English date mentions preserved as spoken |
 | Retrieval | Local 384-dimensional MiniLM passage embeddings, cosine similarity, phrase and tag boosts, and exact tag lookup with `#tag` |
 | Answers | MobileBERT reads the top passages and selects a quoted answer when it scores above the model’s unanswered option |
 | Storage | SQLite for notes, tags and vectors, with optional private audio |
 
-All weights ship in the APK. The Android manifest requests no internet permission. The prototype targets short English voice notes. “Tomorrow” is kept alongside the recording timestamp. Recall can retrieve several recordings and extract a specific answer from one of them. Multi-note synthesis and calendar scheduling are future work.
+All weights ship in the APK. The Android manifest requests no internet permission. Fieldnote detects the spoken language and transcribes in that language. For short notes, select a language under **Spoken language** in the menu. Tags, date detection, semantic search and question answering are optimized for English. “Tomorrow” is kept alongside the recording timestamp. Recall can retrieve several recordings and extract a specific answer from one of them. Multi-note synthesis and calendar scheduling are future work.
 
-Model sources include [Whisper base.en](https://huggingface.co/ggerganov/whisper.cpp), [MiniLM](https://huggingface.co/Xenova/all-MiniLM-L6-v2), and [MobileBERT SQuAD v2](https://huggingface.co/onnx-community/mobilebert-uncased-squad-v2-ONNX). The fetch script pins model revisions and SHA-256 digests.
+Model sources include [Whisper base](https://huggingface.co/ggerganov/whisper.cpp), [MiniLM](https://huggingface.co/Xenova/all-MiniLM-L6-v2), and [MobileBERT SQuAD v2](https://huggingface.co/onnx-community/mobilebert-uncased-squad-v2-ONNX). The fetch script pins model revisions and SHA-256 digests.
 
 ## Build and install
 

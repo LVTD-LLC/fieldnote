@@ -1,6 +1,6 @@
 Fieldnote model credits
 
-Whisper base.en by OpenAI, MIT license (Whisper.txt). The GGML quantization is distributed by ggerganov/whisper.cpp.
+Whisper multilingual base by OpenAI, MIT license (Whisper.txt). The GGML quantization is distributed by ggerganov/whisper.cpp.
 
 all-MiniLM-L6-v2 by the Sentence Transformers project, Apache License 2.0 (Apache-2.0.txt). The quantized ONNX conversion is distributed by Xenova.
 

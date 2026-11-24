@@ -27,6 +27,9 @@ dependencies { implementation("com.microsoft.onnxruntime:onnxruntime-android:1.2
 
 val verifyModels = tasks.register("verifyModels") {
     doLast {
+        check(file("src/main/assets/models/speech.bin").length() == 59_707_625L) {
+            "Run tools/fetch-models.sh to install the pinned multilingual Whisper weights."
+        }
         for (name in listOf("speech.bin", "encoder.onnx", "reader.onnx", "vocab.txt")) {
             check(file("src/main/assets/models/$name").isFile) {
                 "Missing $name. Run tools/fetch-models.sh from the repository root."
