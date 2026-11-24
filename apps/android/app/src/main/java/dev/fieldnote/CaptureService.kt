@@ -32,7 +32,15 @@ class CaptureService : Service() {
     @Volatile private var running = false
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == "stop") { running = false; return START_NOT_STICKY }
+        if (intent?.action == "stop") {
+            val requested = intent.data?.lastPathSegment?.toLongOrNull()
+            if (requested == null || requested == book.active) running = false
+            if (book.active == null) {
+                CaptureWidget.refresh(this)
+                stopSelf(startId)
+            }
+            return START_NOT_STICKY
+        }
         if (book.active != null) return START_NOT_STICKY
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("capture", "Recording", NotificationManager.IMPORTANCE_LOW))
@@ -42,9 +50,20 @@ class CaptureService : Service() {
             .setContentTitle("Recording a thought").setContentText("Tap stop to save and transcribe")
             .setUsesChronometer(true).setOngoing(true).setContentIntent(open)
             .addAction(Notification.Action.Builder(null, "Stop & save", stop).build()).build()
-        startForeground(7, notification)
+        try {
+            startForeground(7, notification)
+        } catch (e: SecurityException) {
+            // A previously rendered widget may outlive a one-time microphone grant.
+            book.starting = false
+            CaptureWidget.refresh(this)
+            book.refresh()
+            android.widget.Toast.makeText(this, "Check microphone access and tap Record again.", android.widget.Toast.LENGTH_LONG).show()
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         val id = book.library.begin()
         book.active = id; book.starting = false; running = true; book.refresh()
+        CaptureWidget.refresh(this)
         Thread({ capture(id) }, "fieldnote-capture").start()
         return START_NOT_STICKY
     }
@@ -89,6 +108,7 @@ class CaptureService : Service() {
         Handler(Looper.getMainLooper()).post {
             book.active = null; book.peak = 0f; book.captureError = failure
             stopForeground(STOP_FOREGROUND_REMOVE); stopSelf()
+            CaptureWidget.refresh(this)
             book.refresh()
             if (saved) book.process(id)
         }

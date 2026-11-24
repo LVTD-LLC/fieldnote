@@ -7,7 +7,7 @@ A private voice notebook. Record a thought, put the phone away, and return to a 
 1. Open **Fieldnote**, tap **Record a thought**, and allow microphone access. Notification permission lets Android show a stop control while the screen is locked.
 2. Try “On Friday I need to book a hotel in Madrid for the conference.” Tap **Stop & save**. Open the thought to hear the audio, read the transcript, and see its tags and date mentions.
 3. Open **Recall** and ask “Where is the conference?” Tap a quoted answer or passage to open its source.
-4. For quick capture, long-press the launcher icon and select **Record a thought**, or add the **Fieldnote** widget from the launcher’s widget picker.
+4. For home-screen capture, add **Fieldnote** from the launcher’s widget picker or choose **⋯ → Add recording widget** in Fieldnote. Tap **Record**, then **Stop & save** on the widget. Android asks for microphone permission on first use. The launcher shortcut **Record a thought** also opens the recording screen.
 
 Recording continues while the screen is off. Processing starts when capture ends. If Android interrupts processing, reopening the app resumes pending notes. Raw audio stays playable if transcription fails.
 

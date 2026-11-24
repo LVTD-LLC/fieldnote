@@ -119,10 +119,10 @@ open class MainActivity : Activity() {
         typeface=Typeface.create(if (face=="serif") resources.getFont(R.font.spectral) else Typeface.create(face,Typeface.NORMAL),if(bold) Typeface.BOLD else Typeface.NORMAL); includeFontPadding=false
     }
     private fun small(s:String) = label(s.uppercase(Locale.getDefault()),11,mute,"sans-serif-medium").apply { letterSpacing=.12f }
-    private fun action(kind:String, name:String, click:()->Unit) = FrameLayout(this).apply {
+    private fun action(kind:String, name:String, click:(View)->Unit) = FrameLayout(this).apply {
         contentDescription=name; isFocusable=true
         addView(Symbol(this@MainActivity,kind,ink),FrameLayout.LayoutParams(dp(22),dp(22),Gravity.CENTER))
-        setOnClickListener { click() }
+        setOnClickListener(click)
     }
     private fun day(t:Long,pattern:String) = Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern(pattern))
     private fun duration(ms:Long) = String.format(Locale.ROOT,"%d:%02d",ms.coerceAtLeast(0)/60000,ms.coerceAtLeast(0)/1000%60)
@@ -139,7 +139,7 @@ open class MainActivity : Activity() {
         if (detail!=null) bar.put(action("back","Back") { detail=null; releasePlayer(); render() },44,48)
         else bar.put(Symbol(this,"wave",forest),27,30)
         bar.put(label("  Fieldnote",24,ink,"serif",true),0,wrap,1f)
-        val options=action("more","Fieldnote settings") { settings() }
+        val options=action("more","Fieldnote settings",::showMenu)
         bar.put(options,44,48)
         root.put(bar,fill,60); root.line()
         val scroller=ScrollView(this).apply { isFillViewport=true; isVerticalScrollBarEnabled=false }
@@ -280,7 +280,7 @@ open class MainActivity : Activity() {
             }
         }
         input.setOnEditorActionListener { _,_,_ -> submit(); true }
-        box.put(input,0,54,1f); box.put(action("arrow","Search thoughts",submit),44,48)
+        box.put(input,0,54,1f); box.put(action("arrow","Search thoughts") { submit() },44,48)
         body.put(box); body.gap(24)
         when {
             searching -> body.put(label("Searching your thoughts…",16,mute))
@@ -317,6 +317,19 @@ open class MainActivity : Activity() {
             }
         }
     }
+    private fun showMenu(anchor: View) {
+        val menu = PopupMenu(this, anchor)
+        menu.menu.add("Add recording widget").setOnMenuItemClickListener {
+            val manager = android.appwidget.AppWidgetManager.getInstance(this)
+            val widget = ComponentName(this, CaptureWidget::class.java)
+            if (!manager.isRequestPinAppWidgetSupported || !manager.requestPinAppWidget(widget, null, null)) {
+                toast("Long-press your home screen, open Widgets, and choose Fieldnote.")
+            }
+            true
+        }
+        menu.menu.add("Agent access").setOnMenuItemClickListener { settings(); true }
+        menu.show()
+    }
     private fun settings() {
         val prefs=getSharedPreferences("access",MODE_PRIVATE)
         AlertDialog.Builder(this).setTitle("Agent access")
@@ -327,5 +340,5 @@ open class MainActivity : Activity() {
     }
 }
 
-// The launcher shortcut and widget run with the app's identity. Only this private entry can auto-record.
+// Private recording screen used by the launcher shortcut.
 class QuickCaptureActivity : MainActivity()

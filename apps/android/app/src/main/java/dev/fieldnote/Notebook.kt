@@ -21,6 +21,7 @@ class Notebook : Application() {
     fun refresh() { main.post { listeners.toList().forEach { it() } } }
     override fun onCreate() {
         super.onCreate()
+        CaptureWidget.refresh(this)
         // Snapshot interrupted entries before the activity or a restarted service can begin a new one.
         for (note in library.all()) {
             if (note.state == "capturing") {

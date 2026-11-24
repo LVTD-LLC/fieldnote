@@ -1,4 +1,4 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_capture" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="12dp" android:gravity="center" android:background="@drawable/widget_background" android:contentDescription="@string/quick_record">
-    <ImageView android:layout_width="30dp" android:layout_height="30dp" android:src="@drawable/mic" android:contentDescription="@null" />
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="9dp" android:text="Fieldnote" android:textSize="18sp" android:textColor="#F8F6EE" android:fontFamily="serif"/>
+    <ImageView android:id="@+id/widget_icon" android:layout_width="30dp" android:layout_height="30dp" android:src="@drawable/mic" android:contentDescription="@null" />
+    <TextView android:id="@+id/widget_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="9dp" android:text="@string/widget_record" android:textSize="18sp" android:textColor="#F8F6EE" android:fontFamily="serif"/>
 </LinearLayout>
