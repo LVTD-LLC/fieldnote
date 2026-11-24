@@ -17,11 +17,14 @@ class DeviceCheck : Instrumentation() {
         val output = Bundle()
         val result = runCatching {
             context.assets.open("jfk.wav").use { input -> wav.outputStream().use { input.copyTo(it) } }
+            AutomaticCaptureCheck.windows()
+            AutomaticCaptureCheck.segments(app.cacheDir, library, wav)
             val start = SystemClock.elapsedRealtime()
             val text = Speech.decode(modelFile(app, "speech.bin").path, wav.path)!!.toString(Charsets.UTF_8).trim()
             val elapsed = SystemClock.elapsedRealtime() - start
             check("country" in text.lowercase()) { "Unexpected transcript: $text" }
             val ai = Intelligence(Encoder(app))
+            AutomaticCaptureCheck.transcribeDuringCapture(app,library,ai,wav)
             fun add(text: String): Long {
                 val id = library.begin(deleteAudio = false)
                 library.save(id, text, ai.annotate(text))
@@ -55,7 +58,7 @@ class DeviceCheck : Instrumentation() {
             val q = "In which city is the conference?"
             val answer = ai.encoder.answer(q, library.search(q, ai.encoder))
             check(answer?.quote?.contains("Madrid",true) == true) { "Unexpected answer: $answer" }
-            output.putString("stream","\nPASS. Whisper ${elapsed}ms. ${text}\nAudio cleanup, topic tags ($specific), tag filters, semantic retrieval and question answering passed.\n")
+            output.putString("stream","\nPASS. Whisper ${elapsed}ms. ${text}\nSchedule boundaries, exact minute rollover, partial segments, automatic audio cleanup, topic tags ($specific), tag filters, semantic retrieval and question answering passed.\n")
         }
         library.close(); app.deleteDatabase(name); wav.delete()
         result.exceptionOrNull()?.let { output.putString("stream","\nFAIL. "+it.stackTraceToString()) }

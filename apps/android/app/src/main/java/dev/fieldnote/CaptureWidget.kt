@@ -24,7 +24,8 @@ class CaptureWidget : AppWidgetProvider() {
         }
 
         private fun views(context: Context): RemoteViews {
-            val active = (context.applicationContext as Notebook).active
+            val book = context.applicationContext as Notebook
+            val active = book.active
             val hasMic = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
             val intent = Intent(context, CaptureService::class.java)
             val flags = PendingIntent.FLAG_IMMUTABLE
@@ -42,7 +43,11 @@ class CaptureWidget : AppWidgetProvider() {
                     PendingIntent.getActivity(context, 3, permission, flags)
                 }
             }
-            val label = if (active != null) R.string.widget_stop else R.string.widget_record
+            val label = when {
+                active == null -> R.string.widget_record
+                book.automaticSession -> R.string.widget_end_auto
+                else -> R.string.widget_stop
+            }
             return RemoteViews(context.packageName, R.layout.widget).apply {
                 setTextViewText(R.id.widget_label, context.getString(label))
                 setImageViewResource(R.id.widget_icon, if (active != null) R.drawable.widget_stop else R.drawable.mic)

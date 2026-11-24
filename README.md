@@ -11,6 +11,16 @@ A private voice notebook. Record a thought, put the phone away, and return to a 
 
 Recording continues while the screen is off. Processing starts when capture ends. If Android interrupts processing, reopening the app resumes pending notes. Choose **⋯ → Audio retention** to keep audio for playback or automatically delete it after the transcript and search index are saved. Auto-delete is the default for new recordings. Each recording uses the setting in effect when it starts. Failed and silent recordings keep their audio for retry. Recordings made before this setting was introduced keep their originals.
 
+## Scheduled and continuous recording
+
+Open **⋯ → Recording mode** and choose **Daily schedule** or **24/7 recording**. For a daily schedule, choose a start and stop time in the phone’s local time zone. A stop earlier than the start ends the following day. Tap **Apply**. Android may ask for microphone or alarms-and-reminders access. The default mode is **Manual**.
+
+The daily schedule arms a foreground service while Fieldnote is visible. Its notification shows when the schedule is waiting. The microphone opens at the start and closes at the stop, including with the screen off. The schedule repeats daily and recalculates on clock or time-zone changes. **24/7 recording** opens the microphone immediately. To turn off automation, choose **Manual** or tap **Turn off** in the notification.
+
+Both automatic modes keep one microphone stream open and rotate its output every 960,000 samples (60 seconds). A separate worker transcribes and indexes each closed block while capture continues into the next one. The final partial block is processed too. Successfully processed audio is deleted, including silent blocks, regardless of manual audio retention. Failed blocks keep their audio for retry. If inference falls behind, unprocessed blocks queue on the phone.
+
+After a reboot, force-stop or revoked permission, open Fieldnote and reapply the saved mode to resume. Android controls service restarts, and calls or microphone privacy settings can interrupt audio input.
+
 ## What runs on the phone
 
 | Function | Implementation |
@@ -41,7 +51,7 @@ The default package supports ARM64 devices on Android 11 or newer. For an x86-64
 
 ## Device check
 
-The instrumentation runner decodes an 11-second public speech clip, indexes temporary notes, checks their tags and dates, retrieves a paraphrase, and verifies a source-grounded answer. It uses a separate database and removes its fixtures on completion.
+The instrumentation runner checks daily, overnight and daylight-saving boundaries, verifies sample-exact rollover, transcribes a minute of fixture audio while the following block is open, decodes an 11-second public speech clip, indexes temporary notes, checks their tags and dates, retrieves a paraphrase, and verifies a source-grounded answer. It uses a separate database and removes its fixtures on completion.
 
 ```sh
 cd apps/android

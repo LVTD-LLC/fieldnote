@@ -15,6 +15,10 @@ class Notebook : Application() {
     val listeners = mutableSetOf<() -> Unit>()
     @Volatile var active: Long? = null
     @Volatile var starting = false
+    var sessionStartedAt = 0L
+    var automaticSession = false
+    var armed = false
+    val planPrefs by lazy { getSharedPreferences("recording_plan", MODE_PRIVATE) }
     @Volatile var peak = 0f
     var captureError: String? = null
     private val recordingPrefs by lazy { getSharedPreferences("recordings", MODE_PRIVATE) }
@@ -28,8 +32,9 @@ class Notebook : Application() {
         super.onCreate()
         CaptureWidget.refresh(this)
         // Snapshot interrupted entries before the activity or a restarted service can begin a new one.
-        val notes = library.all()
+        val notes = library.needingRecovery()
         for (note in notes) {
+            if (note.automatic && note.state == "silent") library.discardSilentSegment(note.id, audio(note.id))
             if (note.state == "capturing") {
                 val file = audio(note.id)
                 if (file.length() <= 44) { library.remove(note.id); file.delete(); continue }
@@ -40,8 +45,10 @@ class Notebook : Application() {
         }
         // Restore retention and tags after an interrupted save or an app upgrade.
         analysis.execute {
+            File(filesDir,"audio").listFiles()?.forEach { file ->
+                file.nameWithoutExtension.toLongOrNull()?.let { id -> library.cleanUpAudio(id, file) }
+            }
             for (note in notes.filter { it.state == "ready" }) {
-                if (note.deleteAudio) library.cleanUpAudio(note.id, audio(note.id))
                 if (note.tagVersion < Intelligence.TAG_VERSION) {
                     try {
                         library.updateTags(note.id, intelligence.annotate(note.transcript).tags)
@@ -56,15 +63,7 @@ class Notebook : Application() {
     fun process(id: Long) {
         analysis.execute {
             try {
-                val file = audio(id)
-                val bytes = Speech.decode(modelFile(this, "speech.bin").path, file.path)
-                    ?: error("Speech decoder failed")
-                val text = bytes.toString(Charsets.UTF_8).trim()
-                if (text.isBlank()) library.change(id, "silent")
-                else {
-                    library.save(id, text, intelligence.annotate(text))
-                    library.cleanUpAudio(id, file)
-                }
+                intelligence.transcribe(this, library, id, audio(id))
             } catch (e: Exception) {
                 Log.e("Fieldnote", "Could not process note $id", e)
                 library.change(id, "failed")

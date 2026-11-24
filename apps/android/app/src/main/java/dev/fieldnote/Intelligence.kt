@@ -46,6 +46,19 @@ class Intelligence(val encoder: Encoder) {
         ).mapValues { encoder.embed(it.value) }
     }
     private val datePattern = Regex("""\b(?:day after tomorrow|today|tomorrow|yesterday|(?:next |this |last )?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|week|month|weekend)|(?:Jan(?:uary)?|Feb(?:ruary)?|March|April|May|June|July|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?|\d{4}-\d{2}-\d{2})\b""", RegexOption.IGNORE_CASE)
+    fun transcribe(context: Context, library: Library, id: Long, file: File) {
+        val bytes = Speech.decode(modelFile(context, "speech.bin").path, file.path)
+            ?: error("Speech decoder failed")
+        val text = bytes.toString(Charsets.UTF_8).trim()
+        if (text.isBlank()) {
+            library.change(id, "silent")
+            library.discardSilentSegment(id, file)
+        } else {
+            library.save(id, text, annotate(text))
+            library.cleanUpAudio(id, file)
+        }
+    }
+
     fun annotate(text: String): Annotation {
         val sentences = text.split(Regex("""(?<=[.!?])\s+|\n+""")).filter { it.isNotBlank() }
         val passages = sentences.flatMap { sentence ->

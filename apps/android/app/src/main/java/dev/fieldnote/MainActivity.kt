@@ -35,6 +35,8 @@ open class MainActivity : Activity() {
     private var recordSince = 0L
     private var player: MediaPlayer? = null
     private var quick = false
+    private var pendingPlan: RecordingPlan? = null
+    private var shownNotes = 40
     private val changed: () -> Unit = {
         book.captureError?.let { toast(it); book.captureError = null }
         render()
@@ -43,7 +45,8 @@ open class MainActivity : Activity() {
         override fun run() {
             if (book.active != null) {
                 wave?.sample(book.peak)
-                timer?.text = duration(System.currentTimeMillis()-recordSince)
+                val elapsed = duration(System.currentTimeMillis()-recordSince)
+                if (timer?.text != elapsed) timer?.text = elapsed
             }
             handler.postDelayed(this, 110)
         }
@@ -51,6 +54,7 @@ open class MainActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         window.setDecorFitsSystemWindows(false)
+        pendingPlan = state?.getBundle("pendingPlan")?.let(RecordingPlan::from)
         page = state?.getString("page") ?: "Library"
         filter = state?.getString("filter") ?: ""
         question = state?.getString("question") ?: ""
@@ -60,6 +64,7 @@ open class MainActivity : Activity() {
     }
     override fun onSaveInstanceState(out: Bundle) {
         super.onSaveInstanceState(out)
+        pendingPlan?.let { out.putBundle("pendingPlan",it.bundle()) }
         out.putString("page",page); out.putString("filter",filter); out.putString("question",question)
         out.putLong("detail",detail ?: 0)
     }
@@ -99,8 +104,48 @@ open class MainActivity : Activity() {
     }
     override fun onRequestPermissionsResult(code: Int, names: Array<String>, grants: IntArray) {
         super.onRequestPermissionsResult(code,names,grants)
+        if (code == 12) {
+            val plan = pendingPlan ?: return
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) applyPlan(plan)
+            else { pendingPlan=null; toast("Allow microphone access to enable automatic recording.") }
+            return
+        }
         if (code == 11 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) record()
         else if (code == 11) toast("Allow microphone access to record a thought.")
+    }
+    private fun applyPlan(plan: RecordingPlan) {
+        pendingPlan = plan
+        if (plan.mode != RecordingMode.MANUAL && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            val permissions = mutableListOf(Manifest.permission.RECORD_AUDIO)
+            if (Build.VERSION.SDK_INT >= 33) permissions += Manifest.permission.POST_NOTIFICATIONS
+            requestPermissions(permissions.toTypedArray(),12)
+            return
+        }
+        if (plan.mode == RecordingMode.DAILY && !CaptureService.canSchedule(this)) {
+            try {
+                val intent = Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                    android.net.Uri.parse("package:$packageName"))
+                startActivityForResult(intent,13)
+            } catch (e: ActivityNotFoundException) {
+                pendingPlan = null
+                toast("Allow alarms and reminders for Fieldnote in Android settings, then apply your schedule.")
+            }
+            return
+        }
+        pendingPlan = null
+        releasePlayer()
+        try { CaptureService.configure(this, plan) }
+        catch (e: RuntimeException) { toast("Could not apply recording mode. Open Fieldnote and try again.") }
+    }
+
+    @Deprecated("Android activity result")
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        super.onActivityResult(code,result,data)
+        if (code == 13) {
+            val plan = pendingPlan ?: return
+            if (CaptureService.canSchedule(this)) applyPlan(plan)
+            else { pendingPlan=null; toast("Daily recording needs alarms and reminders access.") }
+        }
     }
     private fun toast(s: String) = Toast.makeText(this,s,Toast.LENGTH_LONG).show()
     private fun releasePlayer() { player?.release(); player=null }
@@ -168,7 +213,7 @@ open class MainActivity : Activity() {
         val active=book.active
         val card=col().apply {
             pad(19,17); background=shape(forest,20,null,this@MainActivity)
-            contentDescription=if(active==null) "Record a thought" else "Stop and save recording"
+            contentDescription=if(active==null) "Record a thought" else if (book.automaticSession) "Turn off automatic recording" else "Stop and save recording"
             isFocusable=true; setOnClickListener { record() }
         }
         val head=row()
@@ -178,15 +223,25 @@ open class MainActivity : Activity() {
                 FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER))
         }
         head.put(circle,42,42)
-        head.put(label(if(active==null) "  Record a thought" else "  Stop & save",21,paper,"serif"),0,wrap,1f)
+        head.put(label(if(active==null) "  Record a thought" else if (book.automaticSession) "  Turn off" else "  Stop & save",21,paper,"serif"),0,wrap,1f)
         if (active!=null) {
-            recordSince=book.library.get(active)?.created ?: System.currentTimeMillis()
+            recordSince=book.sessionStartedAt
             timer=label(duration(System.currentTimeMillis()-recordSince),15,lime,"monospace"); head.put(timer!!,wrap)
         }
         card.put(head); card.gap(12)
         wave=Wave(this,active!=null); card.put(wave!!,fill,47)
-        body.put(card); body.gap(28)
-        val notes=book.library.all().filter { it.state!="capturing" }
+        body.put(card)
+        val plan = RecordingPlan.load(book.planPrefs)
+        if (plan.mode != RecordingMode.MANUAL) {
+            val status = when {
+                !book.armed -> "Resume automatic recording"
+                plan.mode == RecordingMode.CONTINUOUS -> "24/7 recording enabled"
+                else -> "Daily · ${RecordingPlan.clock(plan.start)}–${RecordingPlan.clock(plan.end)}"
+            }
+            body.gap(8); body.put(button(status) { showRecordingPlan(plan, ::applyPlan) })
+        }
+        body.gap(28)
+        val notes=book.library.index()
         val visible = notes.filter { filter.isBlank() || filter in it.tags }
         val tags = notes.flatMap { it.tags }.groupingBy { it }.eachCount()
         val header=row()
@@ -206,7 +261,8 @@ open class MainActivity : Activity() {
             body.gap(7); body.put(label("Tap the microphone. Fieldnote transcribes and tags your words on this phone.",15,mute))
         } else {
             if(filter.isNotEmpty()) body.put(button("Clear filter  ·  $filter") { filter=""; render() })
-            visible.forEach { noteRow(it,null) }
+            book.library.page(visible.take(shownNotes).map { it.id }).forEach { noteRow(it,null) }
+            if (visible.size > shownNotes) body.put(button("Show more thoughts") { shownNotes += 40; render() })
         }
     }
     private fun stateTitle(n:Note) = when(n.state) {
@@ -340,9 +396,13 @@ open class MainActivity : Activity() {
     }
     private fun showMenu(anchor: View) {
         val menu = PopupMenu(this, anchor)
+        menu.menu.add("Recording mode").setOnMenuItemClickListener {
+            showRecordingPlan(RecordingPlan.load(book.planPrefs), ::applyPlan)
+            true
+        }
         menu.menu.add("Audio retention").setOnMenuItemClickListener {
             val options = arrayOf("Delete audio after transcription", "Keep audio for playback")
-            val explanation = label("Applies to new recordings. Audio is kept for retry if transcription fails or detects no speech.",15,mute)
+            val explanation = label("Applies to manual recordings. Audio is kept for retry if transcription fails or detects no speech.",15,mute)
             explanation.pad(24,12)
             AlertDialog.Builder(this).setTitle("Audio retention").setView(explanation)
                 .setSingleChoiceItems(options, if (book.autoDeleteAudio) 0 else 1) { dialog, index ->

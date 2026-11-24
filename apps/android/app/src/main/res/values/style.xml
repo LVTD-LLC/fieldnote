@@ -7,4 +7,5 @@
 <string name="quick_record">Record a thought</string>
 <string name="widget_record">Record</string>
 <string name="widget_stop">Stop &amp; save</string>
+<string name="widget_end_auto">Turn off</string>
 </resources>
