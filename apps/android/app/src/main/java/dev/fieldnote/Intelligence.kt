@@ -30,6 +30,8 @@ fun similarity(a: FloatArray, b: FloatArray): Float {
 }
 
 class Intelligence(val encoder: Encoder) {
+    companion object { const val TAG_VERSION = 1 }
+    private val topics = TopicTags(encoder)
     private val categories by lazy {
         mapOf(
             "Idea" to "a new idea, invention, brainstorm or creative possibility",
@@ -49,8 +51,9 @@ class Intelligence(val encoder: Encoder) {
         val passages = sentences.flatMap { sentence ->
             sentence.split(Regex("\\s+")).chunked(65).map { it.joinToString(" ") }
         }.map { Passage(it, encoder.embed(it)) }
-        val tags = categories.mapValues { (_, vector) -> passages.maxOf { similarity(it.vector, vector) } }
-            .filterValues { it >= .24f }.entries.sortedByDescending { it.value }.take(3).map { it.key }
+        val categoriesForNote = categories.mapValues { (_, vector) -> passages.maxOf { similarity(it.vector, vector) } }
+            .filterValues { it >= .24f }.entries.sortedByDescending { it.value }.take(2).map { it.key }
+        val tags = (categoriesForNote + topics.select(text, passages)).distinctBy { it.lowercase() }.ifEmpty { listOf("Voice note") }
         val title = sentences.first().split(Regex("\\s+")).let { words ->
             words.take(9).joinToString(" ").trimEnd('.', ',', ':') + if (words.size > 9) "…" else ""
         }

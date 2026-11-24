@@ -17,13 +17,19 @@ class Notebook : Application() {
     @Volatile var starting = false
     @Volatile var peak = 0f
     var captureError: String? = null
+    private val recordingPrefs by lazy { getSharedPreferences("recordings", MODE_PRIVATE) }
+    var autoDeleteAudio: Boolean
+        get() = recordingPrefs.getBoolean("delete_after_transcription", true)
+        set(value) { recordingPrefs.edit().putBoolean("delete_after_transcription", value).apply() }
+
     fun audio(id: Long) = File(filesDir, "audio/$id.wav").also { it.parentFile?.mkdirs() }
     fun refresh() { main.post { listeners.toList().forEach { it() } } }
     override fun onCreate() {
         super.onCreate()
         CaptureWidget.refresh(this)
         // Snapshot interrupted entries before the activity or a restarted service can begin a new one.
-        for (note in library.all()) {
+        val notes = library.all()
+        for (note in notes) {
             if (note.state == "capturing") {
                 val file = audio(note.id)
                 if (file.length() <= 44) { library.remove(note.id); file.delete(); continue }
@@ -31,6 +37,20 @@ class Notebook : Application() {
                 library.change(note.id, "pending", (file.length() - 44) / 32)
             }
             if (note.state in setOf("capturing", "pending")) process(note.id)
+        }
+        // Restore retention and tags after an interrupted save or an app upgrade.
+        analysis.execute {
+            for (note in notes.filter { it.state == "ready" }) {
+                if (note.deleteAudio) library.cleanUpAudio(note.id, audio(note.id))
+                if (note.tagVersion < Intelligence.TAG_VERSION) {
+                    try {
+                        library.updateTags(note.id, intelligence.annotate(note.transcript).tags)
+                        refresh()
+                    } catch (e: Exception) {
+                        Log.e("Fieldnote", "Could not refresh tags for note ${note.id}", e)
+                    }
+                }
+            }
         }
     }
     fun process(id: Long) {
@@ -41,7 +61,10 @@ class Notebook : Application() {
                     ?: error("Speech decoder failed")
                 val text = bytes.toString(Charsets.UTF_8).trim()
                 if (text.isBlank()) library.change(id, "silent")
-                else library.save(id, text, intelligence.annotate(text))
+                else {
+                    library.save(id, text, intelligence.annotate(text))
+                    library.cleanUpAudio(id, file)
+                }
             } catch (e: Exception) {
                 Log.e("Fieldnote", "Could not process note $id", e)
                 library.change(id, "failed")

@@ -5,11 +5,11 @@ A private voice notebook. Record a thought, put the phone away, and return to a 
 ## Try it
 
 1. Open **Fieldnote**, tap **Record a thought**, and allow microphone access. Notification permission lets Android show a stop control while the screen is locked.
-2. Try “On Friday I need to book a hotel in Madrid for the conference.” Tap **Stop & save**. Open the thought to hear the audio, read the transcript, and see its tags and date mentions.
+2. Try “On Friday I need to book a hotel in Madrid for the conference.” Tap **Stop & save**. Open the thought to read the transcript and see its tags and date mentions. Tap a tag to browse related thoughts, or use **Browse tags** in the library.
 3. Open **Recall** and ask “Where is the conference?” Tap a quoted answer or passage to open its source.
 4. For home-screen capture, add **Fieldnote** from the launcher’s widget picker or choose **⋯ → Add recording widget** in Fieldnote. Tap **Record**, then **Stop & save** on the widget. Android asks for microphone permission on first use. The launcher shortcut **Record a thought** also opens the recording screen.
 
-Recording continues while the screen is off. Processing starts when capture ends. If Android interrupts processing, reopening the app resumes pending notes. Raw audio stays playable if transcription fails.
+Recording continues while the screen is off. Processing starts when capture ends. If Android interrupts processing, reopening the app resumes pending notes. Choose **⋯ → Audio retention** to keep audio for playback or automatically delete it after the transcript and search index are saved. Auto-delete is the default for new recordings. Each recording uses the setting in effect when it starts. Failed and silent recordings keep their audio for retry. Recordings made before this setting was introduced keep their originals.
 
 ## What runs on the phone
 
@@ -17,10 +17,10 @@ Recording continues while the screen is off. Processing starts when capture ends
 | --- | --- |
 | Audio | Mono 16 kHz PCM WAV in app-private storage |
 | English transcription | Quantized Whisper base.en, decoded by whisper.cpp on the CPU |
-| Organization | An opening-line title, MiniLM similarity to nine topic descriptions, and English date mentions preserved as spoken |
-| Retrieval | Local 384-dimensional MiniLM passage embeddings, cosine similarity and an exact-phrase boost |
+| Organization | An opening-line title, MiniLM topic classification and transcript-derived keywords or phrases, plus English date mentions preserved as spoken |
+| Retrieval | Local 384-dimensional MiniLM passage embeddings, cosine similarity, phrase and tag boosts, and exact tag lookup with `#tag` |
 | Answers | MobileBERT reads the top passages and selects a quoted answer when it scores above the model’s unanswered option |
-| Storage | SQLite for notes, tags and vectors, with a private audio file per recording |
+| Storage | SQLite for notes, tags and vectors, with optional private audio |
 
 All weights ship in the APK. The Android manifest requests no internet permission. The prototype targets short English voice notes. “Tomorrow” is kept alongside the recording timestamp. Recall can retrieve several recordings and extract a specific answer from one of them. Multi-note synthesis and calendar scheduling are future work.
 

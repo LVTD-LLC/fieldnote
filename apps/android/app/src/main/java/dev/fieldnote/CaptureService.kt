@@ -61,7 +61,7 @@ class CaptureService : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        val id = book.library.begin()
+        val id = book.library.begin(book.autoDeleteAudio)
         book.active = id; book.starting = false; running = true; book.refresh()
         CaptureWidget.refresh(this)
         Thread({ capture(id) }, "fieldnote-capture").start()

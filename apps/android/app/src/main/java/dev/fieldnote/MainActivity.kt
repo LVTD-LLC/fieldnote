@@ -187,17 +187,26 @@ open class MainActivity : Activity() {
         wave=Wave(this,active!=null); card.put(wave!!,fill,47)
         body.put(card); body.gap(28)
         val notes=book.library.all().filter { it.state!="capturing" }
+        val visible = notes.filter { filter.isBlank() || filter in it.tags }
+        val tags = notes.flatMap { it.tags }.groupingBy { it }.eachCount()
         val header=row()
-        header.put(label("Recent thoughts",23,ink,"serif"),0,wrap,1f)
-        header.put(label(notes.size.toString().padStart(2,'0'),13,mute,"monospace"),wrap)
+        val heading = if (filter.isBlank()) "Recent thoughts" else "#$filter"
+        header.put(label("$heading  ·  ${visible.size}",23,ink,"serif"),0,wrap,1f)
+        if (tags.isNotEmpty()) header.put(button("Browse tags") {
+            val choices = tags.keys.sortedWith(String.CASE_INSENSITIVE_ORDER)
+            AlertDialog.Builder(this).setTitle("Browse tags")
+                .setItems(choices.map { "$it  ·  ${tags.getValue(it)}" }.toTypedArray()) { _, index ->
+                    filter = choices[index]; render()
+                }.setNegativeButton("Close",null).show()
+        },wrap,44)
         body.put(header); body.gap(11); body.line()
         if (notes.isEmpty()) {
             body.gap(22)
             body.put(label("Your first thought goes here.",19,ink,"serif"))
-            body.gap(7); body.put(label("Tap the microphone. Fieldnote saves the audio and organizes your words on this phone.",15,mute))
+            body.gap(7); body.put(label("Tap the microphone. Fieldnote transcribes and tags your words on this phone.",15,mute))
         } else {
             if(filter.isNotEmpty()) body.put(button("Clear filter  ·  $filter") { filter=""; render() })
-            notes.filter { filter.isBlank() || filter in it.tags }.forEach { noteRow(it,null) }
+            visible.forEach { noteRow(it,null) }
         }
     }
     private fun stateTitle(n:Note) = when(n.state) {
@@ -211,18 +220,34 @@ open class MainActivity : Activity() {
         val block=col().apply { pad(0,14); setOnClickListener { detail=n.id; render() }; isFocusable=true }
         block.put(small(day(n.created,"MMM d  ·  HH:mm")+"  ·  "+duration(n.duration)))
         block.gap(6); block.put(label(stateTitle(n),21,ink,"serif"))
-        val sub=excerpt ?: n.tags.joinToString("   ·   ")
-        if(sub.isNotBlank()) { block.gap(6); block.put(label(sub,14,mute)) }
+        if (!excerpt.isNullOrBlank()) { block.gap(6); block.put(label(excerpt,14,mute)) }
+        if (n.tags.isNotEmpty()) { block.gap(8); block.put(tagButtons(n.tags)) }
         body.put(block); body.line()
     }
     private fun button(s:String,click:()->Unit) = Button(this).apply {
         text=s; isAllCaps=false; setTextColor(forest); textSize=15f
         background=shape(0xffe8eddf.toInt(),12,null,this@MainActivity); setOnClickListener { click() }
     }
+    private fun tagButtons(tags: List<String>): View {
+        val chips = row()
+        for (tag in tags) {
+            val chip = label("#$tag",14,forest,"sans-serif-medium").apply {
+                pad(10,6)
+                background = shape(0xffe8eddf.toInt(),12,null,this@MainActivity)
+                isFocusable = true
+                contentDescription = "Filter by $tag"
+                setOnClickListener { detail=null; page="Library"; filter=tag; releasePlayer(); render() }
+            }
+            chips.put(chip,wrap,wrap)
+            chips.put(Space(this),6,1)
+        }
+        return HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled=false; addView(chips) }
+    }
+
     private fun showNote(n:Note) {
         body.put(small(day(n.created,"MMM d, yyyy  ·  HH:mm")+"  ·  "+duration(n.duration)))
         body.gap(10); body.put(label(stateTitle(n),32,ink,"serif")); body.gap(16)
-        body.put(button(if(player==null) "Play recording" else "Stop playback") {
+        if (book.audio(n.id).isFile) body.put(button(if(player==null) "Play recording" else "Stop playback") {
             if(player!=null) releasePlayer() else {
                 try {
                     val p=MediaPlayer(); player=p; p.setDataSource(book.audio(n.id).path)
@@ -230,18 +255,14 @@ open class MainActivity : Activity() {
                 } catch(e:Exception) { releasePlayer(); toast("Could not play this recording.") }
             }
             render()
-        },fill,48)
+        },fill,48) else body.put(label("Transcript only",14,mute))
+        if (n.tags.isNotEmpty()) {
+            body.gap(18); body.put(small("Tags")); body.gap(7); body.put(tagButtons(n.tags))
+        }
         body.gap(23); body.line(); body.gap(18); body.put(small("Transcript")); body.gap(9)
         body.put(label(n.transcript.ifBlank { stateTitle(n) },18).apply {
             setLineSpacing(dp(3).toFloat(),1f); setTextIsSelectable(true)
         })
-        if(n.tags.isNotEmpty()) {
-            body.gap(21); body.put(small("Filed under")); body.gap(7)
-            for(tag in n.tags) {
-                body.put(button(tag) { detail=null; page="Library"; filter=tag; releasePlayer(); render() },wrap,42)
-                body.gap(4)
-            }
-        }
         if(n.dates.isNotEmpty()) { body.gap(18); body.put(small("Dates mentioned")); body.gap(7); body.put(label(n.dates.joinToString("  ·  "),17)) }
         if(n.state=="failed" || n.state=="silent") {
             body.gap(18); body.put(button("Retry transcription") {
@@ -250,7 +271,7 @@ open class MainActivity : Activity() {
         }
         if(n.state!="pending" && n.state!="capturing") {
             body.gap(26); body.put(button("Delete thought") {
-                AlertDialog.Builder(this).setMessage("Delete this thought and its recording from this phone?")
+                AlertDialog.Builder(this).setMessage("Delete this thought from this phone?")
                     .setNegativeButton("Cancel",null).setPositiveButton("Delete") { _,_ ->
                         releasePlayer(); book.library.remove(n.id); book.audio(n.id).delete()
                         hits=hits?.filter { it.note.id!=n.id }; if (answer?.source?.id == n.id) answer=null; detail=null; render()
@@ -319,6 +340,17 @@ open class MainActivity : Activity() {
     }
     private fun showMenu(anchor: View) {
         val menu = PopupMenu(this, anchor)
+        menu.menu.add("Audio retention").setOnMenuItemClickListener {
+            val options = arrayOf("Delete audio after transcription", "Keep audio for playback")
+            val explanation = label("Applies to new recordings. Audio is kept for retry if transcription fails or detects no speech.",15,mute)
+            explanation.pad(24,12)
+            AlertDialog.Builder(this).setTitle("Audio retention").setView(explanation)
+                .setSingleChoiceItems(options, if (book.autoDeleteAudio) 0 else 1) { dialog, index ->
+                    book.autoDeleteAudio = index == 0
+                    dialog.dismiss()
+                }.setNegativeButton("Close",null).show()
+            true
+        }
         menu.menu.add("Add recording widget").setOnMenuItemClickListener {
             val manager = android.appwidget.AppWidgetManager.getInstance(this)
             val widget = ComponentName(this, CaptureWidget::class.java)

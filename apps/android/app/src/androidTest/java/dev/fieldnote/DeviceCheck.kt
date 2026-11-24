@@ -23,21 +23,39 @@ class DeviceCheck : Instrumentation() {
             check("country" in text.lowercase()) { "Unexpected transcript: $text" }
             val ai = Intelligence(Encoder(app))
             fun add(text: String): Long {
-                val id = library.begin()
+                val id = library.begin(deleteAudio = false)
                 library.save(id, text, ai.annotate(text))
                 return id
             }
-            add(text)
+            val original = add(text)
+            check(library.get(original)!!.tags.isNotEmpty())
+            library.cleanUpAudio(original, wav)
+            check(wav.exists())
+            val ephemeral = library.begin(deleteAudio = true)
+            for (state in listOf("capturing", "pending", "failed", "silent")) {
+                library.change(ephemeral, state)
+                library.cleanUpAudio(ephemeral, wav)
+                check(wav.exists()) { "Lost original in $state" }
+            }
+            library.save(ephemeral, text, ai.annotate(text))
+            library.cleanUpAudio(ephemeral, wav)
+            check(!wav.exists() && library.get(ephemeral)!!.transcript == text)
+            library.remove(ephemeral)
             val meal = add("Tomorrow I will prepare spaghetti with tomatoes and basil for dinner.")
             val flight = add("On Friday I need to book flights and a hotel for the conference in Madrid.")
             check("Tomorrow" in library.get(meal)!!.dates)
             check("Food" in library.get(meal)!!.tags) { "Unexpected tags: ${library.get(meal)!!.tags}" }
             check(library.search("What pasta was I planning to cook?", ai.encoder).first().note.id == meal)
             check(library.search("Where am I travelling?", ai.encoder).first().note.id == flight)
+            check(library.search("#Food", ai.encoder).any { it.note.id == meal })
+            check(library.search("#not-an-existing-tag", ai.encoder).isEmpty())
+            val astronomy = add("Saturn has beautiful rings. I love observing Saturn through my telescope.")
+            val specific = library.get(astronomy)!!.tags
+            check(specific.any { it.contains("Saturn", true) || it.contains("telescope", true) }) { "Unexpected topics: $specific" }
             val q = "In which city is the conference?"
             val answer = ai.encoder.answer(q, library.search(q, ai.encoder))
             check(answer?.quote?.contains("Madrid",true) == true) { "Unexpected answer: $answer" }
-            output.putString("stream","\nPASS. Whisper ${elapsed}ms. ${text}\nFood and date extraction, semantic ranking, question answering (Madrid) and SQLite persistence passed.\n")
+            output.putString("stream","\nPASS. Whisper ${elapsed}ms. ${text}\nAudio cleanup, topic tags ($specific), tag filters, semantic retrieval and question answering passed.\n")
         }
         library.close(); app.deleteDatabase(name); wav.delete()
         result.exceptionOrNull()?.let { output.putString("stream","\nFAIL. "+it.stackTraceToString()) }
