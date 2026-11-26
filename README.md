@@ -68,10 +68,14 @@ Connect the phone to an ADB-authorized computer. In Fieldnote, open the top-righ
   "mcpServers": {
     "fieldnote": {
       "command": "uv",
-      "args": ["run", "--script", "/home/rasul/code/personal/fieldnote/tools/mcp/fieldnote.py"]
+      "args": ["run", "--script", "/absolute/path/to/fieldnote/tools/mcp/fieldnote.py"]
     }
   }
 }
 ```
 
 The bridge offers one read-only tool, `search_thoughts(query)`. It returns matching transcript excerpts, note IDs, timestamps, tags and date mentions. Search runs on the phone and the requesting agent receives those excerpts. Turn off **Agent access** to revoke access. The bridge finds ADB through `PATH`, `ANDROID_HOME`, `ANDROID_SDK_ROOT` or the default Linux SDK path. Set `ADB` to override the executable.
+
+## License
+
+Fieldnote's original code uses the [MIT License](LICENSE). Third-party components, fonts and model weights retain their respective licenses. See the [third-party notices](apps/android/app/src/main/assets/licenses).
